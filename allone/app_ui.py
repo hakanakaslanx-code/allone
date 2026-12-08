@@ -185,6 +185,8 @@ translations = {
         "Percentage (%):": "Percentage (%):",
         "Font Size (pt):": "Font Size (pt):",
         "Sale Price Size (pt):": "Sale Price Size (pt):",
+        "Top Space (pt):": "Top Space (pt):",
+        "Line Spacing (pt):": "Line Spacing (pt):",
         "MSRP Size (pt):": "Price Size (pt):",
         "JPEG Quality (1-95):": "JPEG Quality (1-95):",
         "Resize & Compress": "Resize & Compress",
@@ -653,6 +655,8 @@ translations = {
         "Percentage (%):": "Yüzde (%):",
         "Font Size (pt):": "Yazı Boyutu (pt):",
         "Sale Price Size (pt):": "Satış Fiyatı Boyutu (pt):",
+        "Top Space (pt):": "Üst Boşluk (pt):",
+        "Line Spacing (pt):": "Satır Aralığı (pt):",
         "MSRP Size (pt):": "Price Boyutu (pt):",
         "JPEG Quality (1-95):": "JPEG Kalitesi (1-95):",
         "Resize & Compress": "Yeniden Boyutlandır ve Sıkıştır",
@@ -6132,6 +6136,8 @@ del "%~f0"
         self.rinven_font_size = tk.StringVar(value="20")
         self.rinven_price_font_size = tk.StringVar()
         self.rinven_msrp_font_size = tk.StringVar()
+        self.rinven_top_space = tk.StringVar()
+        self.rinven_line_spacing = tk.StringVar()
         self.rinven_bulk_font_size = tk.StringVar(value="20")
         self.rinven_include_barcode = tk.BooleanVar(value=False)
         self.rinven_only_filled = tk.BooleanVar(value=True)
@@ -6217,6 +6223,19 @@ del "%~f0"
         msrp_size_entry.grid(row=row, column=1, sticky="we", padx=6, pady=4)
         msrp_size_entry.bind("<KeyRelease>", lambda *_: self._queue_rinven_preview_update())
         row += 1
+
+        for spacing_label_key, spacing_var in (
+            ("Top Space (pt):", self.rinven_top_space),
+            ("Line Spacing (pt):", self.rinven_line_spacing),
+        ):
+            spacing_label = ttk.Label(frame, text=self.tr(spacing_label_key))
+            spacing_label.grid(row=row, column=0, sticky="e", padx=6, pady=4)
+            self.register_widget(spacing_label, spacing_label_key)
+
+            spacing_entry = ttk.Entry(frame, textvariable=spacing_var)
+            spacing_entry.grid(row=row, column=1, sticky="we", padx=6, pady=4)
+            spacing_entry.bind("<KeyRelease>", lambda *_: self._queue_rinven_preview_update())
+            row += 1
 
         only_filled_check = ttk.Checkbutton(
             frame,
@@ -7212,6 +7231,8 @@ del "%~f0"
             "font_size": self.rinven_font_size.get(),
             "price_font_size": self.rinven_price_font_size.get(),
             "msrp_font_size": self.rinven_msrp_font_size.get(),
+            "top_space": self.rinven_top_space.get(),
+            "line_spacing": self.rinven_line_spacing.get(),
         }
 
     def _queue_rinven_preview_update(self, *_args):
@@ -7645,6 +7666,8 @@ del "%~f0"
             "Font Size",
             "Sale Price Size",
             "Price Size",
+            "Top Space",
+            "Line Spacing",
         ]
 
         sample_rows = [
@@ -7666,6 +7689,8 @@ del "%~f0"
                 "20",
                 "16",
                 "11",
+                "0",
+                "4",
             ],
             [
                 "Modern Loft",
@@ -7685,6 +7710,8 @@ del "%~f0"
                 "20",
                 "16",
                 "11",
+                "0",
+                "4",
             ],
         ]
 

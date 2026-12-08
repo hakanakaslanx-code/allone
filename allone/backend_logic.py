@@ -1358,7 +1358,22 @@ def build_rinven_tag_image(
             "LiberationSans-Regular.ttf",
         ]
 
-        current_y = padding + top_extra_padding
+        def _pt_spacing_to_px(value) -> int:
+            """Convert an optional spacing value in points (decimals allowed) to pixels."""
+            try:
+                pt = float(str(value).strip().replace(",", "."))
+            except (TypeError, ValueError):
+                return 0
+            if pt != pt or pt <= 0:  # NaN or non-positive
+                return 0
+            return int(round((pt / 72.0) * DPI))
+
+        # Optional extra space above everything, to push the tag content down.
+        top_space_px = min(_pt_spacing_to_px(details.get("top_space")), height_px // 2)
+        # Optional extra space between attribute lines (e.g. Origin / Style).
+        line_spacing_px = _pt_spacing_to_px(details.get("line_spacing"))
+
+        current_y = padding + top_extra_padding + top_space_px
 
         price_text = normalized_details.get("price", "")
         price_drawn = False
@@ -1528,7 +1543,7 @@ def build_rinven_tag_image(
                 local_colon_gap, local_value_gap = gap_values(font_size)
                 colon_bbox = draw.textbbox((0, 0), ":", font=font)
                 local_colon_width = colon_bbox[2] - colon_bbox[0]
-                local_line_height = int(font_size * 1.35)
+                local_line_height = int(font_size * 1.35) + line_spacing_px
                 widest_label = 0
                 local_max_line_width = 0
                 fits_width = True
@@ -1777,6 +1792,8 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "font_size", "font size", "font size (pt)",
     "sale price size", "sale price font size", "sp size",
     "price size", "price font size", "msrp size", "msrp font size",
+    "top space", "top space (pt)", "top margin", "top padding",
+    "line spacing", "line spacing (pt)", "line gap", "attribute spacing",
 }
 
 # Known column names that share one tag label. Only the first filled column of
@@ -2018,6 +2035,20 @@ def generate_bulk_rinven_tags(
         )
         if msrp_font_size:
             details["msrp_font_size"] = msrp_font_size
+
+        top_space_value = _pick_first_value(
+            row, column_lookup, ["top space", "top space (pt)", "top margin", "top padding"]
+        )
+        if top_space_value:
+            details["top_space"] = top_space_value
+
+        line_spacing_value = _pick_first_value(
+            row,
+            column_lookup,
+            ["line spacing", "line spacing (pt)", "line gap", "attribute spacing"],
+        )
+        if line_spacing_value:
+            details["line_spacing"] = line_spacing_value
 
         barcode_value = _pick_first_value(row, column_lookup, ["barcode", "upc", "sku", "rugno"])
         use_barcode = bool(include_barcode and barcode_value)
