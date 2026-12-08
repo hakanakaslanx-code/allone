@@ -1472,6 +1472,15 @@ def build_rinven_tag_image(
             if "msrp" not in included_keys:
                 included_keys.append("msrp")
 
+        # Follow the Excel column order: if the Price column comes before
+        # Sale Price, print the Price line first. Each line keeps its own size.
+        if len(price_lines) == 2 and str(details.get("price_order") or "").strip().lower() == "price_first":
+            first_line, second_line = price_lines[1], price_lines[0]
+            price_lines = [
+                first_line[:4] + (int(0.03 * DPI),),
+                second_line[:4] + (int(0.05 * DPI),),
+            ]
+
         def _draw_price_lines(start_y: int) -> int:
             y = start_y
             for line_text, line_font, line_x, line_bbox, gap_after in price_lines:
@@ -2041,6 +2050,27 @@ def generate_bulk_rinven_tags(
 
     column_lookup = {str(column).strip().lower(): column for column in dataframe.columns}
 
+    def _first_column_position(candidates: Iterable[str]) -> Optional[int]:
+        positions = [
+            index
+            for index, column in enumerate(dataframe.columns)
+            if str(column).strip().lower() in candidates
+        ]
+        return min(positions) if positions else None
+
+    # Which price line goes first follows the column order in the sheet.
+    sale_price_position = _first_column_position(
+        {"sale price", "saleprice", "sale", "sp", "amount"}
+    )
+    list_price_position = _first_column_position(
+        {"price", "msrp", "retail", "list price", "list", "map"}
+    )
+    price_first_in_sheet = (
+        sale_price_position is not None
+        and list_price_position is not None
+        and list_price_position < sale_price_position
+    )
+
     def _coerce_font_size(raw_value: Optional[str]) -> Optional[str]:
         try:
             cleaned = str(raw_value).strip()
@@ -2099,6 +2129,8 @@ def generate_bulk_rinven_tags(
             row, column_lookup, ["sale price", "saleprice", "sale", "sp", "amount"]
         )
         details["price"] = _format_price_text(sale_price_raw)
+        if price_first_in_sheet:
+            details["price_order"] = "price_first"
         details["msrp"] = _pick_first_value(
             row, column_lookup, ["price", "msrp", "retail", "list price", "list", "map"]
         )
