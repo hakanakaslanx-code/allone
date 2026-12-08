@@ -1177,9 +1177,34 @@ def _prepare_rinven_fields(
 ) -> Tuple[Dict[str, str], List[Tuple[str, str]], List[str]]:
     """Return normalized details and ordered field/value pairs for rendering."""
 
+    dynamic_fields = details.get("_fields")
+
     normalized_details: Dict[str, str] = {}
     for key, value in details.items():
+        if key == "_fields":
+            continue
         normalized_details[key] = _normalize_tag_value(value)
+
+    # Bulk (Excel) tags carry their own attribute list in the same order as the
+    # Excel columns, so moving a column in the sheet moves the line on the tag.
+    if isinstance(dynamic_fields, (list, tuple)):
+        included_keys: List[str] = []
+        field_entries: List[Tuple[str, str]] = []
+        for entry in dynamic_fields:
+            try:
+                label, value = entry
+            except (TypeError, ValueError):
+                continue
+            label_text = _normalize_tag_value(label)
+            value_text = _normalize_tag_value(value)
+            if not label_text:
+                continue
+            if value_text:
+                field_entries.append((label_text, value_text))
+                included_keys.append(label_text)
+            elif not only_filled_fields:
+                field_entries.append((label_text, ""))
+        return normalized_details, field_entries, included_keys
 
     field_order: List[Tuple[str, str]] = [
         ("design", "Design"),
@@ -1742,6 +1767,114 @@ def send_image_to_printer(printer_name: str, image_path: str) -> None:
         connection.printFile(printer_name, image_path, "Rinven Tag", {})
 
 
+# Excel columns that are drawn somewhere other than the attribute list (title,
+# prices, barcode) or that only control formatting. They never become a line.
+_RINVEN_NON_FIELD_COLUMNS = {
+    "collection", "vcollection", "collection name",
+    "sale price", "saleprice", "sale", "sp", "amount",
+    "price", "msrp", "retail", "list price", "list", "map",
+    "barcode",
+    "font_size", "font size", "font size (pt)",
+    "sale price size", "sale price font size", "sp size",
+    "price size", "price font size", "msrp size", "msrp font size",
+}
+
+# Known column names that share one tag label. Only the first filled column of
+# each group is shown, at that column's position.
+_RINVEN_FIELD_ALIASES = {
+    "design": "Design",
+    "color": "Color",
+    "colour": "Color",
+    "size": "Size",
+    "asize": "Size",
+    "stsize": "Size",
+    "area": "Area",
+    "sqft": "Area",
+    "sq ft": "Area",
+    "square feet": "Area",
+    "origin": "Origin",
+    "style": "Style",
+    "content": "Content",
+    "material": "Content",
+    "materials": "Content",
+    "type": "Type",
+    "rug #": "Rug #",
+    "rug no": "Rug #",
+    "rugno": "Rug #",
+    "sku": "SKU",
+    "item sku": "SKU",
+    "upc": "SKU",
+}
+
+
+def _build_rinven_dynamic_fields(row, columns) -> List[Tuple[str, str]]:
+    """Return tag attribute lines in the same order as the Excel columns.
+
+    Every column that is not a title/price/barcode/format column becomes a line
+    labelled with its header, so new columns appear on the tag automatically.
+    Ground and Border are combined into one Color line when there is no Color.
+    """
+
+    lowered = [str(column).strip().lower() for column in columns]
+    has_color_column = any(name in ("color", "colour") for name in lowered)
+    has_sku_column = any(_RINVEN_FIELD_ALIASES.get(name) == "SKU" for name in lowered)
+
+    def _cell(column) -> str:
+        try:
+            value = row[column]
+        except KeyError:
+            return ""
+        if value is None or (not isinstance(value, str) and pd.isna(value)):
+            return ""
+        return _normalize_tag_value(str(value))
+
+    ground_border_value = ""
+    if not has_color_column:
+        ground = border = ""
+        for column, name in zip(columns, lowered):
+            if name == "ground" and not ground:
+                ground = _cell(column)
+            elif name == "border" and not border:
+                border = _cell(column)
+        if ground and border:
+            ground_border_value = f"{ground}/{border}"
+        else:
+            ground_border_value = ground or border
+
+    fields: List[Tuple[str, str]] = []
+    used_labels: Set[str] = set()
+    for column, name in zip(columns, lowered):
+        if not name or name.startswith("unnamed:") or name in _RINVEN_NON_FIELD_COLUMNS:
+            if name == "barcode" and not has_sku_column and "SKU" not in used_labels:
+                value = _cell(column)
+                if value:
+                    fields.append(("SKU", value))
+                    used_labels.add("SKU")
+            continue
+
+        if name in ("ground", "border") and not has_color_column:
+            if "Color" not in used_labels:
+                fields.append(("Color", ground_border_value))
+                used_labels.add("Color")
+            continue
+
+        label = _RINVEN_FIELD_ALIASES.get(name, str(column).strip())
+        value = _cell(column)
+        if label in used_labels:
+            continue
+        if not value and label in _RINVEN_FIELD_ALIASES.values():
+            # Let a later alias column (e.g. StSize after an empty ASize) fill it.
+            if any(
+                _RINVEN_FIELD_ALIASES.get(other) == label
+                for other in lowered[lowered.index(name) + 1 :]
+            ):
+                continue
+        fields.append((label, value))
+        used_labels.add(label)
+
+    return fields
+
+
 def generate_bulk_rinven_tags(
     file_path: str,
     output_dir: str,
@@ -1847,6 +1980,7 @@ def generate_bulk_rinven_tags(
             else:
                 color_value = ground or border
         details["color"] = color_value
+        details["_fields"] = _build_rinven_dynamic_fields(row, list(dataframe.columns))
 
         # Sale Price is rendered large at the top of the tag; MSRP shows as a
         # small line within the field list.
