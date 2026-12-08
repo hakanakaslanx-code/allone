@@ -1373,6 +1373,18 @@ def build_rinven_tag_image(
         # Optional extra space between attribute lines (e.g. Origin / Style).
         line_spacing_px = _pt_spacing_to_px(details.get("line_spacing"))
 
+        # Optional fixed space after the colon, before the value
+        # ("Design :   ABC-123"). 0 removes the space; empty keeps the default.
+        value_gap_override_px: Optional[int] = None
+        raw_colon_gap = str(details.get("colon_gap") or "").strip().replace(",", ".")
+        if raw_colon_gap:
+            try:
+                colon_gap_pt = float(raw_colon_gap)
+            except ValueError:
+                colon_gap_pt = None
+            if colon_gap_pt is not None and colon_gap_pt == colon_gap_pt:
+                value_gap_override_px = max(0, int(round((colon_gap_pt / 72.0) * DPI)))
+
         current_y = padding + top_extra_padding + top_space_px
 
         price_text = normalized_details.get("price", "")
@@ -1537,6 +1549,8 @@ def build_rinven_tag_image(
             def gap_values(font_size):
                 local_colon_gap = max(base_colon_gap, int(font_size * 0.2))
                 local_value_gap = max(base_value_gap, int(font_size * 0.4))
+                if value_gap_override_px is not None:
+                    local_value_gap = value_gap_override_px
                 return local_colon_gap, local_value_gap
 
             def measurements(font, font_size):
@@ -1794,6 +1808,7 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "price size", "price font size", "msrp size", "msrp font size",
     "top space", "top space (pt)", "top margin", "top padding",
     "line spacing", "line spacing (pt)", "line gap", "attribute spacing",
+    "colon gap", "colon gap (pt)", "colon space", "value gap", "after colon",
 }
 
 # Known column names that share one tag label. Only the first filled column of
@@ -2049,6 +2064,14 @@ def generate_bulk_rinven_tags(
         )
         if line_spacing_value:
             details["line_spacing"] = line_spacing_value
+
+        colon_gap_value = _pick_first_value(
+            row,
+            column_lookup,
+            ["colon gap", "colon gap (pt)", "colon space", "value gap", "after colon"],
+        )
+        if colon_gap_value:
+            details["colon_gap"] = colon_gap_value
 
         barcode_value = _pick_first_value(row, column_lookup, ["barcode", "upc", "sku", "rugno"])
         use_barcode = bool(include_barcode and barcode_value)
