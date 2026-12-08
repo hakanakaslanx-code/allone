@@ -9,7 +9,7 @@ import traceback
 import platform
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -1389,8 +1389,43 @@ def build_rinven_tag_image(
 
         current_y = padding + top_extra_padding + top_space_px
 
+        # Attributes the Excel/UI asked to print in bold, e.g. "Rug #, Design".
+        bold_labels: Set[str] = set()
+        bold_all = False
+        for raw_name in re.split(r"[,;|/\n]+", str(details.get("bold_fields") or "")):
+            name = " ".join(raw_name.split()).strip().lower()
+            if not name:
+                continue
+            if name in ("all", "hepsi", "tumu", "tümü"):
+                bold_all = True
+                continue
+            bold_labels.add(name)
+            alias_label = _RINVEN_FIELD_ALIASES.get(name)
+            if alias_label:
+                bold_labels.add(alias_label.lower())
+
+        def _is_bold(label: str) -> bool:
+            return bold_all or label.strip().lower() in bold_labels
+
+        bold_font_cache: Dict[int, Any] = {}
+
+        def _bold_font(size: int):
+            if size not in bold_font_cache:
+                bold_font_cache[size] = _load_font(title_pref_fonts, size=size)
+            return bold_font_cache[size]
+
+        # "top" (default) keeps Sale Price / Price above the barcode;
+        # "bottom" moves both lines to the bottom edge of the tag.
+        price_position = " ".join(str(details.get("price_position") or "").split()).lower()
+        prices_at_bottom = price_position in (
+            "bottom", "below", "footer", "end", "alt", "aşağı", "asagi", "alt kisim", "alt kısım",
+        )
+
+        # Lay out the price lines first: (text, font, x, bbox, gap_after).
+        price_lines: List[Tuple[str, Any, int, Tuple[int, int, int, int], int]] = []
         price_text = normalized_details.get("price", "")
         price_drawn = False
+        price_font_size = int(0.18 * DPI)
         if price_text:
             price_pref_fonts = title_pref_fonts
             price_font_size = _pt_to_px(details.get("price_font_size"), int(0.18 * DPI))
@@ -1404,15 +1439,12 @@ def build_rinven_tag_image(
                 min_price_font,
             )
             bbox = draw.textbbox((0, 0), price_text, font=price_font)
-            price_w = bbox[2] - bbox[0]
-            price_h = bbox[3] - bbox[1]
-            price_x = (width_px - price_w) // 2
-            draw.text((price_x, current_y), price_text, fill=text_fill, font=price_font)
-            current_y += price_h + int(0.03 * DPI)
+            price_x = (width_px - (bbox[2] - bbox[0])) // 2
+            price_lines.append((price_text, price_font, price_x, bbox, int(0.03 * DPI)))
             price_drawn = True
 
-        # Draw MSRP as a smaller line directly beneath the Sale Price so the two
-        # prices read as a stacked block.
+        # MSRP ("Price: $x") is a smaller line directly beneath the Sale Price so
+        # the two prices read as a stacked block.
         msrp_value = normalized_details.get("msrp", "")
         msrp_drawn = False
         if msrp_value:
@@ -1424,23 +1456,39 @@ def build_rinven_tag_image(
             )
             msrp_font_size = _pt_to_px(details.get("msrp_font_size"), default_msrp_px)
             min_msrp_font = min(msrp_font_size, max(int(0.09 * DPI), 24))
+            msrp_pref_fonts = title_pref_fonts if _is_bold("price") else text_pref_fonts
             msrp_font, msrp_font_size = _fit_font(
                 draw,
                 msrp_line,
-                text_pref_fonts,
+                msrp_pref_fonts,
                 width_px - (padding * 2),
                 msrp_font_size,
                 min_msrp_font,
             )
             bbox = draw.textbbox((0, 0), msrp_line, font=msrp_font)
-            msrp_w = bbox[2] - bbox[0]
-            msrp_h = bbox[3] - bbox[1]
-            msrp_x = (width_px - msrp_w) // 2
-            draw.text((msrp_x, current_y), msrp_line, fill=text_fill, font=msrp_font)
-            current_y += msrp_h + int(0.05 * DPI)
+            msrp_x = (width_px - (bbox[2] - bbox[0])) // 2
+            price_lines.append((msrp_line, msrp_font, msrp_x, bbox, int(0.05 * DPI)))
             msrp_drawn = True
             if "msrp" not in included_keys:
                 included_keys.append("msrp")
+
+        def _draw_price_lines(start_y: int) -> int:
+            y = start_y
+            for line_text, line_font, line_x, line_bbox, gap_after in price_lines:
+                draw.text((line_x, y), line_text, fill=text_fill, font=line_font)
+                y += (line_bbox[3] - line_bbox[1]) + gap_after
+            return y
+
+        bottom_price_block_px = 0
+        if price_lines and prices_at_bottom:
+            last_index = len(price_lines) - 1
+            for index, (_, _, _, line_bbox, gap_after) in enumerate(price_lines):
+                if index == last_index:
+                    bottom_price_block_px += line_bbox[3]
+                else:
+                    bottom_price_block_px += (line_bbox[3] - line_bbox[1]) + gap_after
+        elif price_lines:
+            current_y = _draw_price_lines(current_y)
 
         barcode_img: Optional[Image.Image] = None
         barcode_format_used: Optional[str] = None
@@ -1540,7 +1588,25 @@ def build_rinven_tag_image(
         base_colon_gap = int(0.03 * DPI)
         base_value_gap = int(0.05 * DPI)
         available_line_width = width_px - (padding * 2)
-        available_height = height_px - padding - current_y
+        # Bottom prices sit a little above the edge by default (about 0.15");
+        # "Price Bottom Space (pt)" overrides that distance (0 = at the edge).
+        price_bottom_space_px = int(0.15 * DPI)
+        raw_bottom_space = str(details.get("price_bottom_space") or "").strip().replace(",", ".")
+        if raw_bottom_space:
+            try:
+                bottom_space_pt = float(raw_bottom_space)
+            except ValueError:
+                bottom_space_pt = None
+            if bottom_space_pt is not None and bottom_space_pt == bottom_space_pt:
+                price_bottom_space_px = max(0, int(round((bottom_space_pt / 72.0) * DPI)))
+        if not bottom_price_block_px:
+            price_bottom_space_px = 0
+        price_bottom_space_px = min(price_bottom_space_px, height_px // 3)
+        price_area_top = height_px - padding - price_bottom_space_px - bottom_price_block_px
+        if bottom_price_block_px:
+            available_height = price_area_top - int(0.05 * DPI) - current_y
+        else:
+            available_height = height_px - padding - current_y
         min_text_size = max(int(text_font_size * 0.45), 14)
 
         max_label_width = colon_width = line_height = colon_gap = value_gap = 0
@@ -1564,10 +1630,11 @@ def build_rinven_tag_image(
                 local_max_line_width = 0
                 fits_width = True
                 for label, value in field_entries:
-                    label_bbox = draw.textbbox((0, 0), label, font=font)
+                    line_font = _bold_font(font_size) if _is_bold(label) else font
+                    label_bbox = draw.textbbox((0, 0), label, font=line_font)
                     label_width = label_bbox[2] - label_bbox[0]
                     value_text = value.strip()
-                    value_bbox = draw.textbbox((0, 0), value_text, font=font)
+                    value_bbox = draw.textbbox((0, 0), value_text, font=line_font)
                     value_width = value_bbox[2] - value_bbox[0]
                     line_width = (
                         label_width
@@ -1648,12 +1715,17 @@ def build_rinven_tag_image(
             for label, value in field_entries:
                 label_text = label
                 value_text = value.strip()
-                draw.text((start_x, current_y), label_text, fill=text_fill, font=text_font)
+                line_font = _bold_font(text_font_size) if _is_bold(label) else text_font
+                draw.text((start_x, current_y), label_text, fill=text_fill, font=line_font)
                 colon_x = start_x + max_label_width + colon_gap
-                draw.text((colon_x, current_y), ":", fill=text_fill, font=text_font)
+                draw.text((colon_x, current_y), ":", fill=text_fill, font=line_font)
                 value_x = colon_x + colon_width + value_gap
-                draw.text((value_x, current_y), value_text, fill=text_fill, font=text_font)
+                draw.text((value_x, current_y), value_text, fill=text_fill, font=line_font)
                 current_y += line_height
+
+        if price_lines and prices_at_bottom:
+            first_bbox = price_lines[0][3]
+            _draw_price_lines(price_area_top - first_bbox[1])
 
         has_content = bool(
             price_drawn
@@ -1813,6 +1885,9 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "colon gap", "colon gap (pt)", "colon space", "value gap", "after colon",
     "collection gap", "collection gap (pt)", "collection spacing", "title gap",
     "space below collection",
+    "price position", "price location", "prices position",
+    "price bottom space", "price bottom space (pt)", "price bottom gap",
+    "bold fields", "bold", "bold columns", "bold attributes",
 }
 
 # Known column names that share one tag label. Only the first filled column of
@@ -2090,6 +2165,26 @@ def generate_bulk_rinven_tags(
         )
         if collection_gap_value:
             details["collection_gap"] = collection_gap_value
+
+        price_position_value = _pick_first_value(
+            row, column_lookup, ["price position", "price location", "prices position"]
+        )
+        if price_position_value:
+            details["price_position"] = price_position_value
+
+        price_bottom_space_value = _pick_first_value(
+            row,
+            column_lookup,
+            ["price bottom space", "price bottom space (pt)", "price bottom gap"],
+        )
+        if price_bottom_space_value:
+            details["price_bottom_space"] = price_bottom_space_value
+
+        bold_fields_value = _pick_first_value(
+            row, column_lookup, ["bold fields", "bold", "bold columns", "bold attributes"]
+        )
+        if bold_fields_value:
+            details["bold_fields"] = bold_fields_value
 
         barcode_value = _pick_first_value(row, column_lookup, ["barcode", "upc", "sku", "rugno"])
         use_barcode = bool(include_barcode and barcode_value)
