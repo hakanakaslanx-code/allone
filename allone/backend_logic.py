@@ -1622,8 +1622,20 @@ def build_rinven_tag_image(
         # Bottom barcode: just above the bottom prices, or near the bottom edge.
         bottom_barcode_y: Optional[int] = None
         if barcode_img is not None and barcode_at_bottom:
+            # Space between the bottom barcode and the prices under it:
+            # about 0.15" by default, "Barcode Gap (pt)" overrides it.
+            barcode_gap_px = int(0.15 * DPI)
+            raw_barcode_gap = str(details.get("barcode_gap") or "").strip().replace(",", ".")
+            if raw_barcode_gap:
+                try:
+                    barcode_gap_pt = float(raw_barcode_gap)
+                except ValueError:
+                    barcode_gap_pt = None
+                if barcode_gap_pt is not None and barcode_gap_pt == barcode_gap_pt:
+                    barcode_gap_px = max(0, int(round((barcode_gap_pt / 72.0) * DPI)))
+            barcode_gap_px = min(barcode_gap_px, height_px // 4)
             if bottom_price_block_px:
-                barcode_bottom_edge = price_area_top - int(0.05 * DPI)
+                barcode_bottom_edge = price_area_top - barcode_gap_px
             else:
                 barcode_bottom_edge = height_px - padding - int(0.1 * DPI)
             # On short labels make the bars shorter (never narrower) so the
@@ -1930,6 +1942,7 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "price position", "price location", "prices position",
     "price bottom space", "price bottom space (pt)", "price bottom gap",
     "barcode position", "barcode location",
+    "barcode gap", "barcode gap (pt)", "barcode price gap",
     "bold fields", "bold", "bold columns", "bold attributes",
 }
 
@@ -2243,6 +2256,12 @@ def generate_bulk_rinven_tags(
         )
         if barcode_position_value:
             details["barcode_position"] = barcode_position_value
+
+        barcode_gap_value = _pick_first_value(
+            row, column_lookup, ["barcode gap", "barcode gap (pt)", "barcode price gap"]
+        )
+        if barcode_gap_value:
+            details["barcode_gap"] = barcode_gap_value
 
         price_bottom_space_value = _pick_first_value(
             row,

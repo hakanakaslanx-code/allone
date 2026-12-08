@@ -84,6 +84,9 @@ RINVEN_SAMPLE_COLUMN_HELP: Dict[str, str] = {
     "Barcode Position": (
         "Where the barcode goes: 'top' (default) or 'bottom'. With prices at the bottom, the barcode sits just above them."
     ),
+    "Barcode Gap": (
+        "Only with barcode and prices both at the bottom: space between the barcode and the prices, in pt. Empty = default (about 0.15 inch), 0 = touching."
+    ),
     "Bold Fields": (
         "Attribute lines to print in bold, comma separated. Example: Rug #, Design. 'all' = every line."
     ),
@@ -240,6 +243,7 @@ translations = {
         "Price Position (top/bottom):": "Price Position (top/bottom):",
         "Price Bottom Space (pt):": "Price Bottom Space (pt):",
         "Barcode Position (top/bottom):": "Barcode Position (top/bottom):",
+        "Barcode Gap (pt):": "Barcode-Price Gap (pt):",
         "Bold Fields (e.g. Rug #, Design):": "Bold Fields (e.g. Rug #, Design):",
         "MSRP Size (pt):": "Price Size (pt):",
         "JPEG Quality (1-95):": "JPEG Quality (1-95):",
@@ -716,6 +720,7 @@ translations = {
         "Price Position (top/bottom):": "Fiyat Konumu (top/bottom):",
         "Price Bottom Space (pt):": "Alttaki Fiyatın Alt Boşluğu (pt):",
         "Barcode Position (top/bottom):": "Barkod Konumu (top/bottom):",
+        "Barcode Gap (pt):": "Barkod-Fiyat Arası Boşluk (pt):",
         "Bold Fields (e.g. Rug #, Design):": "Kalın Alanlar (ör. Rug #, Design):",
         "MSRP Size (pt):": "Price Boyutu (pt):",
         "JPEG Quality (1-95):": "JPEG Kalitesi (1-95):",
@@ -6203,6 +6208,7 @@ del "%~f0"
         self.rinven_price_position = tk.StringVar()
         self.rinven_price_bottom_space = tk.StringVar()
         self.rinven_barcode_position = tk.StringVar()
+        self.rinven_barcode_gap = tk.StringVar()
         self.rinven_bold_fields = tk.StringVar()
         self.rinven_bulk_font_size = tk.StringVar(value="20")
         self.rinven_include_barcode = tk.BooleanVar(value=False)
@@ -6298,6 +6304,7 @@ del "%~f0"
             ("Price Position (top/bottom):", self.rinven_price_position),
             ("Price Bottom Space (pt):", self.rinven_price_bottom_space),
             ("Barcode Position (top/bottom):", self.rinven_barcode_position),
+            ("Barcode Gap (pt):", self.rinven_barcode_gap),
             ("Bold Fields (e.g. Rug #, Design):", self.rinven_bold_fields),
         ):
             spacing_label = ttk.Label(frame, text=self.tr(spacing_label_key))
@@ -7310,6 +7317,7 @@ del "%~f0"
             "price_position": self.rinven_price_position.get(),
             "price_bottom_space": self.rinven_price_bottom_space.get(),
             "barcode_position": self.rinven_barcode_position.get(),
+            "barcode_gap": self.rinven_barcode_gap.get(),
             "bold_fields": self.rinven_bold_fields.get(),
         }
 
@@ -7751,6 +7759,7 @@ del "%~f0"
             "Price Position",
             "Price Bottom Space",
             "Barcode Position",
+            "Barcode Gap",
             "Bold Fields",
         ]
 
@@ -7780,6 +7789,7 @@ del "%~f0"
                 "top",
                 "",
                 "top",
+                "",
                 "Rug #",
             ],
             [
@@ -7807,6 +7817,7 @@ del "%~f0"
                 "top",
                 "",
                 "top",
+                "",
                 "Rug #",
             ],
         ]
@@ -7853,6 +7864,7 @@ del "%~f0"
                     "Price Position",
                     "Price Bottom Space",
                     "Barcode Position",
+                    "Barcode Gap",
                     "Bold Fields",
                 ):
                     cell.fill = setting_fill
