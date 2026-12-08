@@ -1372,6 +1372,8 @@ def build_rinven_tag_image(
         top_space_px = min(_pt_spacing_to_px(details.get("top_space")), height_px // 2)
         # Optional extra space between attribute lines (e.g. Origin / Style).
         line_spacing_px = _pt_spacing_to_px(details.get("line_spacing"))
+        # Optional extra space below the collection name (title).
+        collection_gap_px = _pt_spacing_to_px(details.get("collection_gap"))
 
         # Optional fixed space after the colon, before the value
         # ("Design :   ABC-123"). 0 removes the space; empty keeps the default.
@@ -1530,7 +1532,7 @@ def build_rinven_tag_image(
             title_h = bbox[3] - bbox[1]
             title_x = (width_px - title_w) // 2
             draw.text((title_x, current_y), collection_name, fill=text_fill, font=title_font)
-            current_y += title_h + int(0.07 * DPI)
+            current_y += title_h + int(0.07 * DPI) + collection_gap_px
 
         field_padding_top = max(current_y, padding)
         current_y = field_padding_top
@@ -1809,6 +1811,8 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "top space", "top space (pt)", "top margin", "top padding",
     "line spacing", "line spacing (pt)", "line gap", "attribute spacing",
     "colon gap", "colon gap (pt)", "colon space", "value gap", "after colon",
+    "collection gap", "collection gap (pt)", "collection spacing", "title gap",
+    "space below collection",
 }
 
 # Known column names that share one tag label. Only the first filled column of
@@ -2072,6 +2076,20 @@ def generate_bulk_rinven_tags(
         )
         if colon_gap_value:
             details["colon_gap"] = colon_gap_value
+
+        collection_gap_value = _pick_first_value(
+            row,
+            column_lookup,
+            [
+                "collection gap",
+                "collection gap (pt)",
+                "collection spacing",
+                "title gap",
+                "space below collection",
+            ],
+        )
+        if collection_gap_value:
+            details["collection_gap"] = collection_gap_value
 
         barcode_value = _pick_first_value(row, column_lookup, ["barcode", "upc", "sku", "rugno"])
         use_barcode = bool(include_barcode and barcode_value)

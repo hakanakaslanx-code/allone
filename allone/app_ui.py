@@ -188,6 +188,7 @@ translations = {
         "Top Space (pt):": "Top Space (pt):",
         "Line Spacing (pt):": "Line Spacing (pt):",
         "Colon Gap (pt):": "Space After Colon (pt):",
+        "Collection Gap (pt):": "Space Below Collection (pt):",
         "MSRP Size (pt):": "Price Size (pt):",
         "JPEG Quality (1-95):": "JPEG Quality (1-95):",
         "Resize & Compress": "Resize & Compress",
@@ -659,6 +660,7 @@ translations = {
         "Top Space (pt):": "Üst Boşluk (pt):",
         "Line Spacing (pt):": "Satır Aralığı (pt):",
         "Colon Gap (pt):": "İki Nokta Sonrası Boşluk (pt):",
+        "Collection Gap (pt):": "Koleksiyon Altı Boşluk (pt):",
         "MSRP Size (pt):": "Price Boyutu (pt):",
         "JPEG Quality (1-95):": "JPEG Kalitesi (1-95):",
         "Resize & Compress": "Yeniden Boyutlandır ve Sıkıştır",
@@ -6141,6 +6143,7 @@ del "%~f0"
         self.rinven_top_space = tk.StringVar()
         self.rinven_line_spacing = tk.StringVar()
         self.rinven_colon_gap = tk.StringVar()
+        self.rinven_collection_gap = tk.StringVar()
         self.rinven_bulk_font_size = tk.StringVar(value="20")
         self.rinven_include_barcode = tk.BooleanVar(value=False)
         self.rinven_only_filled = tk.BooleanVar(value=True)
@@ -6229,6 +6232,7 @@ del "%~f0"
 
         for spacing_label_key, spacing_var in (
             ("Top Space (pt):", self.rinven_top_space),
+            ("Collection Gap (pt):", self.rinven_collection_gap),
             ("Line Spacing (pt):", self.rinven_line_spacing),
             ("Colon Gap (pt):", self.rinven_colon_gap),
         ):
@@ -7238,6 +7242,7 @@ del "%~f0"
             "top_space": self.rinven_top_space.get(),
             "line_spacing": self.rinven_line_spacing.get(),
             "colon_gap": self.rinven_colon_gap.get(),
+            "collection_gap": self.rinven_collection_gap.get(),
         }
 
     def _queue_rinven_preview_update(self, *_args):
@@ -7674,6 +7679,7 @@ del "%~f0"
             "Top Space",
             "Line Spacing",
             "Colon Gap",
+            "Collection Gap",
         ]
 
         sample_rows = [
@@ -7698,6 +7704,7 @@ del "%~f0"
                 "0",
                 "4",
                 "",
+                "",
             ],
             [
                 "Modern Loft",
@@ -7719,6 +7726,7 @@ del "%~f0"
                 "11",
                 "0",
                 "4",
+                "",
                 "",
             ],
         ]
