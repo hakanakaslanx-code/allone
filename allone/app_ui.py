@@ -26,6 +26,8 @@ import numpy as np
 
 from PIL import Image, ImageTk, ImageDraw, ImageFilter, ImageOps, ImageChops
 from openpyxl import Workbook
+from openpyxl.comments import Comment
+from openpyxl.styles import Font, PatternFill
 
 from allone.settings_manager import load_settings, save_settings
 from allone.rinven_import_manager import (
@@ -44,6 +46,88 @@ from allone.backend_logic import get_resource_path
 from allone.speech_queue import SpeechQueue
 from allone import updater
 import webbrowser
+
+
+# Hover help for each column of the Rinven Tag sample Excel (shown as cell notes).
+RINVEN_SAMPLE_COLUMN_HELP: Dict[str, Dict[str, str]] = {
+    "Collection": {
+        "en": "Collection name. Printed as the bold title under the barcode.",
+        "tr": "Koleksiyon adı. Barkodun altında kalın başlık olarak basılır.",
+    },
+    "Design": {
+        "en": "Attribute line on the tag (Design : value).",
+        "tr": "Etikette özellik satırı olarak basılır (Design : değer).",
+    },
+    "Color": {
+        "en": "Attribute line. If there is no Color column, Ground/Border are combined into Color.",
+        "tr": "Özellik satırı. Color sütunu yoksa Ground/Border birleştirilip Color olarak basılır.",
+    },
+    "Size": {"en": "Attribute line (Size).", "tr": "Özellik satırı (Size)."},
+    "Area": {"en": "Attribute line (Area).", "tr": "Özellik satırı (Area)."},
+    "Origin": {"en": "Attribute line (Origin).", "tr": "Özellik satırı (Origin)."},
+    "Style": {"en": "Attribute line (Style).", "tr": "Özellik satırı (Style)."},
+    "Content": {"en": "Attribute line (Content / material).", "tr": "Özellik satırı (Content / malzeme)."},
+    "Type": {"en": "Attribute line (Type).", "tr": "Özellik satırı (Type)."},
+    "Rug #": {"en": "Attribute line (Rug #). Also used in the file name.", "tr": "Özellik satırı (Rug #). Dosya adında da kullanılır."},
+    "SKU": {"en": "Attribute line (SKU).", "tr": "Özellik satırı (SKU)."},
+    "Sale Price": {
+        "en": "Big bold price line: 'Sale Price $999'. Numbers only are fine.",
+        "tr": "Büyük kalın fiyat satırı: 'Sale Price $999'. Sadece sayı yazmanız yeterli.",
+    },
+    "Price": {
+        "en": "Smaller line under the sale price: 'Price: $1,200'.",
+        "tr": "Satış fiyatının altındaki küçük satır: 'Price: $1,200'.",
+    },
+    "Barcode": {
+        "en": "Value encoded in the barcode. Leave empty for no barcode.",
+        "tr": "Barkoda yazılacak değer. Boş bırakırsanız barkod basılmaz.",
+    },
+    "Font Size": {
+        "en": "Text size of the attribute lines, in points (pt). Example: 20.",
+        "tr": "Özellik satırlarının yazı boyutu, puan (pt). Örnek: 20.",
+    },
+    "Sale Price Size": {
+        "en": "Text size of the Sale Price line (pt). Empty = default.",
+        "tr": "Sale Price satırının yazı boyutu (pt). Boş = varsayılan.",
+    },
+    "Price Size": {
+        "en": "Text size of the Price line (pt). Empty = default.",
+        "tr": "Price satırının yazı boyutu (pt). Boş = varsayılan.",
+    },
+    "Top Space": {
+        "en": "Extra space at the very top; pushes everything down. Points: 72 pt = 1 inch. Empty/0 = none.",
+        "tr": "En üste ekstra boşluk; tüm içeriği aşağı kaydırır. Puan: 72 pt = 1 inç. Boş/0 = yok.",
+    },
+    "Line Spacing": {
+        "en": "Extra space between attribute lines (e.g. Origin / Style), in pt. Empty/0 = default.",
+        "tr": "Özellik satırları arasına ekstra boşluk (ör. Origin / Style), pt. Boş/0 = varsayılan.",
+    },
+    "Colon Gap": {
+        "en": "Space after the colon, before the value ('Design :   ABC'), in pt. 0 = no space, empty = default.",
+        "tr": "İki noktadan sonra, değerden önceki boşluk ('Design :   ABC'), pt. 0 = boşluk yok, boş = varsayılan.",
+    },
+    "Collection Gap": {
+        "en": "Extra space below the collection name, in pt. Empty/0 = default.",
+        "tr": "Koleksiyon adının altına ekstra boşluk, pt. Boş/0 = varsayılan.",
+    },
+    "Price Position": {
+        "en": "Where the prices go: 'top' (default) or 'bottom'.",
+        "tr": "Fiyatların yeri: 'top' (üst, varsayılan) veya 'bottom' (alt).",
+    },
+    "Price Bottom Space": {
+        "en": "Only with Price Position = bottom: distance of the prices from the bottom edge, in pt. Bigger = higher, 0 = at the edge.",
+        "tr": "Sadece Price Position = bottom iken: fiyatların alt kenardan uzaklığı, pt. Büyük sayı = daha yukarı, 0 = tam kenarda.",
+    },
+    "Bold Fields": {
+        "en": "Attribute lines to print in bold, comma separated. Example: Rug #, Design. 'all' = every line.",
+        "tr": "Kalın basılacak özellik satırları, virgülle. Örnek: Rug #, Design. 'all' = tüm satırlar.",
+    },
+}
+
+_RINVEN_SAMPLE_HELP_FOOTER = {
+    "en": "Any other column you add is printed as an attribute line, in column order.",
+    "tr": "Eklediğiniz diğer sütunlar da sütun sırasıyla özellik satırı olarak basılır.",
+}
 
 translations = {
     "en": {
@@ -7771,6 +7855,39 @@ del "%~f0"
             sheet.append(headers)
             for row in sample_rows:
                 sheet.append(row)
+
+            # Hover notes on the header row explain what each column does.
+            help_lang = "tr" if self.language == "tr" else "en"
+            header_font = Font(bold=True)
+            setting_fill = PatternFill("solid", fgColor="FFF2CC")
+            for column_index, header in enumerate(headers, start=1):
+                cell = sheet.cell(row=1, column=column_index)
+                cell.font = header_font
+                help_texts = RINVEN_SAMPLE_COLUMN_HELP.get(header)
+                if help_texts:
+                    note_text = help_texts.get(help_lang) or help_texts["en"]
+                    if header == "Design":
+                        note_text += "\n\n" + _RINVEN_SAMPLE_HELP_FOOTER[help_lang]
+                    comment = Comment(note_text, "AllOne")
+                    comment.width = 320
+                    comment.height = 110
+                    cell.comment = comment
+                if header in (
+                    "Font Size",
+                    "Sale Price Size",
+                    "Price Size",
+                    "Top Space",
+                    "Line Spacing",
+                    "Colon Gap",
+                    "Collection Gap",
+                    "Price Position",
+                    "Price Bottom Space",
+                    "Bold Fields",
+                ):
+                    cell.fill = setting_fill
+                column_letter = cell.column_letter
+                sheet.column_dimensions[column_letter].width = max(12, len(str(header)) + 4)
+            sheet.freeze_panes = "A2"
             workbook.save(path)
         except Exception as exc:  # pylint: disable=broad-except
             message = self.tr("Sample Excel could not be saved: {error}").format(error=exc)
