@@ -190,6 +190,7 @@ translations = {
         "Colon Gap (pt):": "Space After Colon (pt):",
         "Collection Gap (pt):": "Space Below Collection (pt):",
         "Price Position (top/bottom):": "Price Position (top/bottom):",
+        "Price Bottom Space (pt):": "Price Bottom Space (pt):",
         "Bold Fields (e.g. Rug #, Design):": "Bold Fields (e.g. Rug #, Design):",
         "MSRP Size (pt):": "Price Size (pt):",
         "JPEG Quality (1-95):": "JPEG Quality (1-95):",
@@ -664,6 +665,7 @@ translations = {
         "Colon Gap (pt):": "İki Nokta Sonrası Boşluk (pt):",
         "Collection Gap (pt):": "Koleksiyon Altı Boşluk (pt):",
         "Price Position (top/bottom):": "Fiyat Konumu (top/bottom):",
+        "Price Bottom Space (pt):": "Alttaki Fiyatın Alt Boşluğu (pt):",
         "Bold Fields (e.g. Rug #, Design):": "Kalın Alanlar (ör. Rug #, Design):",
         "MSRP Size (pt):": "Price Boyutu (pt):",
         "JPEG Quality (1-95):": "JPEG Kalitesi (1-95):",
@@ -6149,6 +6151,7 @@ del "%~f0"
         self.rinven_colon_gap = tk.StringVar()
         self.rinven_collection_gap = tk.StringVar()
         self.rinven_price_position = tk.StringVar()
+        self.rinven_price_bottom_space = tk.StringVar()
         self.rinven_bold_fields = tk.StringVar()
         self.rinven_bulk_font_size = tk.StringVar(value="20")
         self.rinven_include_barcode = tk.BooleanVar(value=False)
@@ -6242,6 +6245,7 @@ del "%~f0"
             ("Line Spacing (pt):", self.rinven_line_spacing),
             ("Colon Gap (pt):", self.rinven_colon_gap),
             ("Price Position (top/bottom):", self.rinven_price_position),
+            ("Price Bottom Space (pt):", self.rinven_price_bottom_space),
             ("Bold Fields (e.g. Rug #, Design):", self.rinven_bold_fields),
         ):
             spacing_label = ttk.Label(frame, text=self.tr(spacing_label_key))
@@ -7252,6 +7256,7 @@ del "%~f0"
             "colon_gap": self.rinven_colon_gap.get(),
             "collection_gap": self.rinven_collection_gap.get(),
             "price_position": self.rinven_price_position.get(),
+            "price_bottom_space": self.rinven_price_bottom_space.get(),
             "bold_fields": self.rinven_bold_fields.get(),
         }
 
@@ -7691,6 +7696,7 @@ del "%~f0"
             "Colon Gap",
             "Collection Gap",
             "Price Position",
+            "Price Bottom Space",
             "Bold Fields",
         ]
 
@@ -7718,6 +7724,7 @@ del "%~f0"
                 "",
                 "",
                 "top",
+                "",
                 "Rug #",
             ],
             [
@@ -7743,6 +7750,7 @@ del "%~f0"
                 "",
                 "",
                 "top",
+                "",
                 "Rug #",
             ],
         ]

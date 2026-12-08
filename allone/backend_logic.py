@@ -1588,7 +1588,21 @@ def build_rinven_tag_image(
         base_colon_gap = int(0.03 * DPI)
         base_value_gap = int(0.05 * DPI)
         available_line_width = width_px - (padding * 2)
-        price_area_top = height_px - padding - bottom_price_block_px
+        # Bottom prices sit a little above the edge by default (about 0.15");
+        # "Price Bottom Space (pt)" overrides that distance (0 = at the edge).
+        price_bottom_space_px = int(0.15 * DPI)
+        raw_bottom_space = str(details.get("price_bottom_space") or "").strip().replace(",", ".")
+        if raw_bottom_space:
+            try:
+                bottom_space_pt = float(raw_bottom_space)
+            except ValueError:
+                bottom_space_pt = None
+            if bottom_space_pt is not None and bottom_space_pt == bottom_space_pt:
+                price_bottom_space_px = max(0, int(round((bottom_space_pt / 72.0) * DPI)))
+        if not bottom_price_block_px:
+            price_bottom_space_px = 0
+        price_bottom_space_px = min(price_bottom_space_px, height_px // 3)
+        price_area_top = height_px - padding - price_bottom_space_px - bottom_price_block_px
         if bottom_price_block_px:
             available_height = price_area_top - int(0.05 * DPI) - current_y
         else:
@@ -1872,6 +1886,7 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "collection gap", "collection gap (pt)", "collection spacing", "title gap",
     "space below collection",
     "price position", "price location", "prices position",
+    "price bottom space", "price bottom space (pt)", "price bottom gap",
     "bold fields", "bold", "bold columns", "bold attributes",
 }
 
@@ -2156,6 +2171,14 @@ def generate_bulk_rinven_tags(
         )
         if price_position_value:
             details["price_position"] = price_position_value
+
+        price_bottom_space_value = _pick_first_value(
+            row,
+            column_lookup,
+            ["price bottom space", "price bottom space (pt)", "price bottom gap"],
+        )
+        if price_bottom_space_value:
+            details["price_bottom_space"] = price_bottom_space_value
 
         bold_fields_value = _pick_first_value(
             row, column_lookup, ["bold fields", "bold", "bold columns", "bold attributes"]
