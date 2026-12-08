@@ -49,85 +49,46 @@ import webbrowser
 
 
 # Hover help for each column of the Rinven Tag sample Excel (shown as cell notes).
-RINVEN_SAMPLE_COLUMN_HELP: Dict[str, Dict[str, str]] = {
-    "Collection": {
-        "en": "Collection name. Printed as the bold title under the barcode.",
-        "tr": "Koleksiyon adı. Barkodun altında kalın başlık olarak basılır.",
-    },
-    "Design": {
-        "en": "Attribute line on the tag (Design : value).",
-        "tr": "Etikette özellik satırı olarak basılır (Design : değer).",
-    },
-    "Color": {
-        "en": "Attribute line. If there is no Color column, Ground/Border are combined into Color.",
-        "tr": "Özellik satırı. Color sütunu yoksa Ground/Border birleştirilip Color olarak basılır.",
-    },
-    "Size": {"en": "Attribute line (Size).", "tr": "Özellik satırı (Size)."},
-    "Area": {"en": "Attribute line (Area).", "tr": "Özellik satırı (Area)."},
-    "Origin": {"en": "Attribute line (Origin).", "tr": "Özellik satırı (Origin)."},
-    "Style": {"en": "Attribute line (Style).", "tr": "Özellik satırı (Style)."},
-    "Content": {"en": "Attribute line (Content / material).", "tr": "Özellik satırı (Content / malzeme)."},
-    "Type": {"en": "Attribute line (Type).", "tr": "Özellik satırı (Type)."},
-    "Rug #": {"en": "Attribute line (Rug #). Also used in the file name.", "tr": "Özellik satırı (Rug #). Dosya adında da kullanılır."},
-    "SKU": {"en": "Attribute line (SKU).", "tr": "Özellik satırı (SKU)."},
-    "Sale Price": {
-        "en": "Big bold price line: 'Sale Price $999'. Numbers only are fine.",
-        "tr": "Büyük kalın fiyat satırı: 'Sale Price $999'. Sadece sayı yazmanız yeterli.",
-    },
-    "Price": {
-        "en": "Smaller line under the sale price: 'Price: $1,200'.",
-        "tr": "Satış fiyatının altındaki küçük satır: 'Price: $1,200'.",
-    },
-    "Barcode": {
-        "en": "Value encoded in the barcode. Leave empty for no barcode.",
-        "tr": "Barkoda yazılacak değer. Boş bırakırsanız barkod basılmaz.",
-    },
-    "Font Size": {
-        "en": "Text size of the attribute lines, in points (pt). Example: 20.",
-        "tr": "Özellik satırlarının yazı boyutu, puan (pt). Örnek: 20.",
-    },
-    "Sale Price Size": {
-        "en": "Text size of the Sale Price line (pt). Empty = default.",
-        "tr": "Sale Price satırının yazı boyutu (pt). Boş = varsayılan.",
-    },
-    "Price Size": {
-        "en": "Text size of the Price line (pt). Empty = default.",
-        "tr": "Price satırının yazı boyutu (pt). Boş = varsayılan.",
-    },
-    "Top Space": {
-        "en": "Extra space at the very top; pushes everything down. Points: 72 pt = 1 inch. Empty/0 = none.",
-        "tr": "En üste ekstra boşluk; tüm içeriği aşağı kaydırır. Puan: 72 pt = 1 inç. Boş/0 = yok.",
-    },
-    "Line Spacing": {
-        "en": "Extra space between attribute lines (e.g. Origin / Style), in pt. Empty/0 = default.",
-        "tr": "Özellik satırları arasına ekstra boşluk (ör. Origin / Style), pt. Boş/0 = varsayılan.",
-    },
-    "Colon Gap": {
-        "en": "Space after the colon, before the value ('Design :   ABC'), in pt. 0 = no space, empty = default.",
-        "tr": "İki noktadan sonra, değerden önceki boşluk ('Design :   ABC'), pt. 0 = boşluk yok, boş = varsayılan.",
-    },
-    "Collection Gap": {
-        "en": "Extra space below the collection name, in pt. Empty/0 = default.",
-        "tr": "Koleksiyon adının altına ekstra boşluk, pt. Boş/0 = varsayılan.",
-    },
-    "Price Position": {
-        "en": "Where the prices go: 'top' (default) or 'bottom'.",
-        "tr": "Fiyatların yeri: 'top' (üst, varsayılan) veya 'bottom' (alt).",
-    },
-    "Price Bottom Space": {
-        "en": "Only with Price Position = bottom: distance of the prices from the bottom edge, in pt. Bigger = higher, 0 = at the edge.",
-        "tr": "Sadece Price Position = bottom iken: fiyatların alt kenardan uzaklığı, pt. Büyük sayı = daha yukarı, 0 = tam kenarda.",
-    },
-    "Bold Fields": {
-        "en": "Attribute lines to print in bold, comma separated. Example: Rug #, Design. 'all' = every line.",
-        "tr": "Kalın basılacak özellik satırları, virgülle. Örnek: Rug #, Design. 'all' = tüm satırlar.",
-    },
+RINVEN_SAMPLE_COLUMN_HELP: Dict[str, str] = {
+    "Collection": "Collection name. Printed as the bold title under the barcode.",
+    "Design": "Attribute line on the tag (Design : value).",
+    "Color": "Attribute line. If there is no Color column, Ground/Border are combined into Color.",
+    "Size": "Attribute line (Size).",
+    "Area": "Attribute line (Area).",
+    "Origin": "Attribute line (Origin).",
+    "Style": "Attribute line (Style).",
+    "Content": "Attribute line (Content / material).",
+    "Type": "Attribute line (Type).",
+    "Rug #": "Attribute line (Rug #). Also used in the file name.",
+    "SKU": "Attribute line (SKU).",
+    "Sale Price": "Big bold price line: 'Sale Price $999'. Numbers only are fine.",
+    "Price": "Smaller line under the sale price: 'Price: $1,200'.",
+    "Barcode": "Value encoded in the barcode. Leave empty for no barcode.",
+    "Font Size": "Text size of the attribute lines, in points (pt). Example: 20.",
+    "Sale Price Size": "Text size of the Sale Price line (pt). Empty = default.",
+    "Price Size": "Text size of the Price line (pt). Empty = default.",
+    "Top Space": (
+        "Extra space at the very top; pushes everything down. Points: 72 pt = 1 inch. Empty/0 = none."
+    ),
+    "Line Spacing": (
+        "Extra space between attribute lines (e.g. Origin / Style), in pt. Empty/0 = default."
+    ),
+    "Colon Gap": (
+        "Space after the colon, before the value ('Design :   ABC'), in pt. 0 = no space, empty = default."
+    ),
+    "Collection Gap": "Extra space below the collection name, in pt. Empty/0 = default.",
+    "Price Position": "Where the prices go: 'top' (default) or 'bottom'.",
+    "Price Bottom Space": (
+        "Only with Price Position = bottom: distance of the prices from the bottom edge, in pt. Bigger = higher, 0 = at the edge."
+    ),
+    "Bold Fields": (
+        "Attribute lines to print in bold, comma separated. Example: Rug #, Design. 'all' = every line."
+    ),
 }
 
-_RINVEN_SAMPLE_HELP_FOOTER = {
-    "en": "Any other column you add is printed as an attribute line, in column order.",
-    "tr": "Eklediğiniz diğer sütunlar da sütun sırasıyla özellik satırı olarak basılır.",
-}
+_RINVEN_SAMPLE_HELP_FOOTER = (
+    "Any other column you add is printed as an attribute line, in column order."
+)
 
 translations = {
     "en": {
@@ -7857,17 +7818,15 @@ del "%~f0"
                 sheet.append(row)
 
             # Hover notes on the header row explain what each column does.
-            help_lang = "tr" if self.language == "tr" else "en"
             header_font = Font(bold=True)
             setting_fill = PatternFill("solid", fgColor="FFF2CC")
             for column_index, header in enumerate(headers, start=1):
                 cell = sheet.cell(row=1, column=column_index)
                 cell.font = header_font
-                help_texts = RINVEN_SAMPLE_COLUMN_HELP.get(header)
-                if help_texts:
-                    note_text = help_texts.get(help_lang) or help_texts["en"]
+                note_text = RINVEN_SAMPLE_COLUMN_HELP.get(header)
+                if note_text:
                     if header == "Design":
-                        note_text += "\n\n" + _RINVEN_SAMPLE_HELP_FOOTER[help_lang]
+                        note_text += "\n\n" + _RINVEN_SAMPLE_HELP_FOOTER
                     comment = Comment(note_text, "AllOne")
                     comment.width = 320
                     comment.height = 110
