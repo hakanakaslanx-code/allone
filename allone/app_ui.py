@@ -187,6 +187,7 @@ translations = {
         "Sale Price Size (pt):": "Sale Price Size (pt):",
         "Top Space (pt):": "Top Space (pt):",
         "Line Spacing (pt):": "Line Spacing (pt):",
+        "Colon Gap (pt):": "Space After Colon (pt):",
         "MSRP Size (pt):": "Price Size (pt):",
         "JPEG Quality (1-95):": "JPEG Quality (1-95):",
         "Resize & Compress": "Resize & Compress",
@@ -657,6 +658,7 @@ translations = {
         "Sale Price Size (pt):": "Satış Fiyatı Boyutu (pt):",
         "Top Space (pt):": "Üst Boşluk (pt):",
         "Line Spacing (pt):": "Satır Aralığı (pt):",
+        "Colon Gap (pt):": "İki Nokta Sonrası Boşluk (pt):",
         "MSRP Size (pt):": "Price Boyutu (pt):",
         "JPEG Quality (1-95):": "JPEG Kalitesi (1-95):",
         "Resize & Compress": "Yeniden Boyutlandır ve Sıkıştır",
@@ -6138,6 +6140,7 @@ del "%~f0"
         self.rinven_msrp_font_size = tk.StringVar()
         self.rinven_top_space = tk.StringVar()
         self.rinven_line_spacing = tk.StringVar()
+        self.rinven_colon_gap = tk.StringVar()
         self.rinven_bulk_font_size = tk.StringVar(value="20")
         self.rinven_include_barcode = tk.BooleanVar(value=False)
         self.rinven_only_filled = tk.BooleanVar(value=True)
@@ -6227,6 +6230,7 @@ del "%~f0"
         for spacing_label_key, spacing_var in (
             ("Top Space (pt):", self.rinven_top_space),
             ("Line Spacing (pt):", self.rinven_line_spacing),
+            ("Colon Gap (pt):", self.rinven_colon_gap),
         ):
             spacing_label = ttk.Label(frame, text=self.tr(spacing_label_key))
             spacing_label.grid(row=row, column=0, sticky="e", padx=6, pady=4)
@@ -7233,6 +7237,7 @@ del "%~f0"
             "msrp_font_size": self.rinven_msrp_font_size.get(),
             "top_space": self.rinven_top_space.get(),
             "line_spacing": self.rinven_line_spacing.get(),
+            "colon_gap": self.rinven_colon_gap.get(),
         }
 
     def _queue_rinven_preview_update(self, *_args):
@@ -7668,6 +7673,7 @@ del "%~f0"
             "Price Size",
             "Top Space",
             "Line Spacing",
+            "Colon Gap",
         ]
 
         sample_rows = [
@@ -7691,6 +7697,7 @@ del "%~f0"
                 "11",
                 "0",
                 "4",
+                "",
             ],
             [
                 "Modern Loft",
@@ -7712,6 +7719,7 @@ del "%~f0"
                 "11",
                 "0",
                 "4",
+                "",
             ],
         ]
 
