@@ -1417,9 +1417,14 @@ def build_rinven_tag_image(
         # "top" (default) keeps Sale Price / Price above the barcode;
         # "bottom" moves both lines to the bottom edge of the tag.
         price_position = " ".join(str(details.get("price_position") or "").split()).lower()
-        prices_at_bottom = price_position in (
+        _bottom_words = (
             "bottom", "below", "footer", "end", "alt", "aşağı", "asagi", "alt kisim", "alt kısım",
         )
+        prices_at_bottom = price_position in _bottom_words
+        # "bottom" moves the barcode to the bottom; above the prices when they
+        # are at the bottom too.
+        barcode_position = " ".join(str(details.get("barcode_position") or "").split()).lower()
+        barcode_at_bottom = barcode_position in _bottom_words
 
         # Lay out the price lines first: (text, font, x, bbox, gap_after).
         price_lines: List[Tuple[str, Any, int, Tuple[int, int, int, int], int]] = []
@@ -1569,8 +1574,9 @@ def build_rinven_tag_image(
                     barcode_img = barcode_img.resize(new_size, _RESAMPLE_NEAREST)
 
             barcode_x = (width_px - barcode_img.width) // 2
-            canvas.paste(barcode_img, (barcode_x, current_y))
-            current_y += barcode_img.height + int(0.05 * DPI)
+            if not barcode_at_bottom:
+                canvas.paste(barcode_img, (barcode_x, current_y))
+                current_y += barcode_img.height + int(0.05 * DPI)
 
         collection_name = normalized_details.get("collection", "")
         if collection_name:
@@ -1612,7 +1618,31 @@ def build_rinven_tag_image(
             price_bottom_space_px = 0
         price_bottom_space_px = min(price_bottom_space_px, height_px // 3)
         price_area_top = height_px - padding - price_bottom_space_px - bottom_price_block_px
-        if bottom_price_block_px:
+
+        # Bottom barcode: just above the bottom prices, or near the bottom edge.
+        bottom_barcode_y: Optional[int] = None
+        if barcode_img is not None and barcode_at_bottom:
+            if bottom_price_block_px:
+                barcode_bottom_edge = price_area_top - int(0.05 * DPI)
+            else:
+                barcode_bottom_edge = height_px - padding - int(0.1 * DPI)
+            # On short labels make the bars shorter (never narrower) so the
+            # attribute lines still fit above the barcode.
+            min_line_px = int(max(int(text_font_size * 0.45), 14) * 1.35) + line_spacing_px
+            needed_text_px = min_line_px * len(field_entries) + int(0.05 * DPI)
+            room_for_barcode = barcode_bottom_edge - current_y - needed_text_px
+            min_barcode_height = int(0.2 * DPI)
+            if room_for_barcode < barcode_img.height:
+                new_height = max(min_barcode_height, room_for_barcode)
+                if new_height < barcode_img.height:
+                    barcode_img = barcode_img.resize(
+                        (barcode_img.width, new_height), _RESAMPLE_NEAREST
+                    )
+            bottom_barcode_y = max(current_y, barcode_bottom_edge - barcode_img.height)
+
+        if bottom_barcode_y is not None:
+            available_height = bottom_barcode_y - int(0.05 * DPI) - current_y
+        elif bottom_price_block_px:
             available_height = price_area_top - int(0.05 * DPI) - current_y
         else:
             available_height = height_px - padding - current_y
@@ -1731,6 +1761,9 @@ def build_rinven_tag_image(
                 value_x = colon_x + colon_width + value_gap
                 draw.text((value_x, current_y), value_text, fill=text_fill, font=line_font)
                 current_y += line_height
+
+        if bottom_barcode_y is not None and barcode_img is not None:
+            canvas.paste(barcode_img, ((width_px - barcode_img.width) // 2, bottom_barcode_y))
 
         if price_lines and prices_at_bottom:
             first_bbox = price_lines[0][3]
@@ -1896,6 +1929,7 @@ _RINVEN_NON_FIELD_COLUMNS = {
     "space below collection",
     "price position", "price location", "prices position",
     "price bottom space", "price bottom space (pt)", "price bottom gap",
+    "barcode position", "barcode location",
     "bold fields", "bold", "bold columns", "bold attributes",
 }
 
@@ -2203,6 +2237,12 @@ def generate_bulk_rinven_tags(
         )
         if price_position_value:
             details["price_position"] = price_position_value
+
+        barcode_position_value = _pick_first_value(
+            row, column_lookup, ["barcode position", "barcode location"]
+        )
+        if barcode_position_value:
+            details["barcode_position"] = barcode_position_value
 
         price_bottom_space_value = _pick_first_value(
             row,
