@@ -26,6 +26,8 @@ import numpy as np
 
 from PIL import Image, ImageTk, ImageDraw, ImageFilter, ImageOps, ImageChops
 from openpyxl import Workbook
+from openpyxl.comments import Comment
+from openpyxl.styles import Font, PatternFill
 
 from allone.settings_manager import load_settings, save_settings
 from allone.rinven_import_manager import (
@@ -44,6 +46,49 @@ from allone.backend_logic import get_resource_path
 from allone.speech_queue import SpeechQueue
 from allone import updater
 import webbrowser
+
+
+# Hover help for each column of the Rinven Tag sample Excel (shown as cell notes).
+RINVEN_SAMPLE_COLUMN_HELP: Dict[str, str] = {
+    "Collection": "Collection name. Printed as the bold title under the barcode.",
+    "Design": "Attribute line on the tag (Design : value).",
+    "Color": "Attribute line. If there is no Color column, Ground/Border are combined into Color.",
+    "Size": "Attribute line (Size).",
+    "Area": "Attribute line (Area).",
+    "Origin": "Attribute line (Origin).",
+    "Style": "Attribute line (Style).",
+    "Content": "Attribute line (Content / material).",
+    "Type": "Attribute line (Type).",
+    "Rug #": "Attribute line (Rug #). Also used in the file name.",
+    "SKU": "Attribute line (SKU).",
+    "Sale Price": "Big bold price line: 'Sale Price $999'. Numbers only are fine.",
+    "Price": "Smaller line under the sale price: 'Price: $1,200'.",
+    "Barcode": "Value encoded in the barcode. Leave empty for no barcode.",
+    "Font Size": "Text size of the attribute lines, in points (pt). Example: 20.",
+    "Sale Price Size": "Text size of the Sale Price line (pt). Empty = default.",
+    "Price Size": "Text size of the Price line (pt). Empty = default.",
+    "Top Space": (
+        "Extra space at the very top; pushes everything down. Points: 72 pt = 1 inch. Empty/0 = none."
+    ),
+    "Line Spacing": (
+        "Extra space between attribute lines (e.g. Origin / Style), in pt. Empty/0 = default."
+    ),
+    "Colon Gap": (
+        "Space after the colon, before the value ('Design :   ABC'), in pt. 0 = no space, empty = default."
+    ),
+    "Collection Gap": "Extra space below the collection name, in pt. Empty/0 = default.",
+    "Price Position": "Where the prices go: 'top' (default) or 'bottom'.",
+    "Price Bottom Space": (
+        "Only with Price Position = bottom: distance of the prices from the bottom edge, in pt. Bigger = higher, 0 = at the edge."
+    ),
+    "Bold Fields": (
+        "Attribute lines to print in bold, comma separated. Example: Rug #, Design. 'all' = every line."
+    ),
+}
+
+_RINVEN_SAMPLE_HELP_FOOTER = (
+    "Any other column you add is printed as an attribute line, in column order."
+)
 
 translations = {
     "en": {
@@ -7771,6 +7816,37 @@ del "%~f0"
             sheet.append(headers)
             for row in sample_rows:
                 sheet.append(row)
+
+            # Hover notes on the header row explain what each column does.
+            header_font = Font(bold=True)
+            setting_fill = PatternFill("solid", fgColor="FFF2CC")
+            for column_index, header in enumerate(headers, start=1):
+                cell = sheet.cell(row=1, column=column_index)
+                cell.font = header_font
+                note_text = RINVEN_SAMPLE_COLUMN_HELP.get(header)
+                if note_text:
+                    if header == "Design":
+                        note_text += "\n\n" + _RINVEN_SAMPLE_HELP_FOOTER
+                    comment = Comment(note_text, "AllOne")
+                    comment.width = 320
+                    comment.height = 110
+                    cell.comment = comment
+                if header in (
+                    "Font Size",
+                    "Sale Price Size",
+                    "Price Size",
+                    "Top Space",
+                    "Line Spacing",
+                    "Colon Gap",
+                    "Collection Gap",
+                    "Price Position",
+                    "Price Bottom Space",
+                    "Bold Fields",
+                ):
+                    cell.fill = setting_fill
+                column_letter = cell.column_letter
+                sheet.column_dimensions[column_letter].width = max(12, len(str(header)) + 4)
+            sheet.freeze_panes = "A2"
             workbook.save(path)
         except Exception as exc:  # pylint: disable=broad-except
             message = self.tr("Sample Excel could not be saved: {error}").format(error=exc)
