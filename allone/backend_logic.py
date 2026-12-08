@@ -1219,7 +1219,7 @@ def build_rinven_tag_image(
     """Render the Rinven tag image and return it with rendering metadata."""
 
     # Pre-format MSRP so it renders as a small currency line within the field
-    # list (e.g. "MSRP : $1,200"). The Sale Price is drawn large separately.
+    # list (e.g. "Price: $1,200"). The Sale Price is drawn large separately.
     if details.get("msrp"):
         details = dict(details)
         details["msrp"] = _format_msrp_text(details.get("msrp"))
@@ -1362,7 +1362,7 @@ def build_rinven_tag_image(
         msrp_value = normalized_details.get("msrp", "")
         msrp_drawn = False
         if msrp_value:
-            msrp_line = f"MSRP: {msrp_value}"
+            msrp_line = f"Price: {msrp_value}"
             default_msrp_px = (
                 max(int(round(price_font_size * 0.7)), 30)
                 if price_drawn
@@ -1851,11 +1851,11 @@ def generate_bulk_rinven_tags(
         # Sale Price is rendered large at the top of the tag; MSRP shows as a
         # small line within the field list.
         sale_price_raw = _pick_first_value(
-            row, column_lookup, ["sale price", "saleprice", "sale", "sp", "price", "amount"]
+            row, column_lookup, ["sale price", "saleprice", "sale", "sp", "amount"]
         )
         details["price"] = _format_price_text(sale_price_raw)
         details["msrp"] = _pick_first_value(
-            row, column_lookup, ["msrp", "retail", "list price", "list", "map"]
+            row, column_lookup, ["price", "msrp", "retail", "list price", "list", "map"]
         )
 
         row_font_size = _coerce_font_size(
@@ -1869,14 +1869,18 @@ def generate_bulk_rinven_tags(
             _pick_first_value(
                 row,
                 column_lookup,
-                ["sale price size", "sale price font size", "price size", "price font size", "sp size"],
+                ["sale price size", "sale price font size", "sp size"],
             )
         )
         if price_font_size:
             details["price_font_size"] = price_font_size
 
         msrp_font_size = _coerce_font_size(
-            _pick_first_value(row, column_lookup, ["msrp size", "msrp font size"])
+            _pick_first_value(
+                row,
+                column_lookup,
+                ["price size", "price font size", "msrp size", "msrp font size"],
+            )
         )
         if msrp_font_size:
             details["msrp_font_size"] = msrp_font_size
@@ -2261,4 +2265,4 @@ def run_inventory_macro(
     except Exception as exc:
         err_msg = f"Macro failed: {str(exc)}"
         _log(err_msg)
-        return False, err_msg
+        return False, err_msg
